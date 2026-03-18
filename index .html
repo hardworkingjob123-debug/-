@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>REITAR 域塔金融 | KERRY 全球資產監核看板</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root { --main: #0052D9; --kerry: #E60012; --bg: #F0F2F5; --text: #1D2129; }
+        * { box-sizing: border-box; }
+        body { background: var(--bg); margin: 0; padding: 10px; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; height: 100vh; overflow: hidden; color: var(--text); }
+        
+        /* 頁面網格佈局 */
+        .dashboard { 
+            display: grid; 
+            grid-template-columns: 400px 1fr 400px; 
+            grid-template-rows: 60px 110px 1fr 260px; 
+            gap: 12px; 
+            height: 100%; 
+            width: 100%; 
+        }
+        
+        .header { grid-column: span 3; background: white; display: flex; align-items: center; padding: 0 20px; border-radius: 4px; border-left: 6px solid var(--main); box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .kpi-row { grid-column: span 3; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .card { background: white; border-radius: 4px; border: 1px solid #E5E6EB; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: all 0.3s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .val { font-size: 26px; font-weight: bold; color: var(--text); }
+        .lab { font-size: 11px; color: #86909C; font-weight: bold; margin-top: 4px; }
+
+        .panel { background: white; border: 1px solid #E5E6EB; border-radius: 4px; padding: 15px; display: flex; flex-direction: column; position: relative; min-height: 0; }
+        .p-title { font-size: 14px; font-weight: bold; color: var(--main); border-left: 4px solid var(--main); padding-left: 10px; margin-bottom: 15px; }
+
+        #map { width: 100%; height: 100%; border-radius: 4px; background: #DDE1E6; }
+        .chart-box { flex: 1; width: 100%; min-height: 0; }
+
+        .table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        .table th { background: #F7F8FA; padding: 10px; text-align: left; color: #86909C; }
+        .table td { padding: 8px 10px; border-bottom: 1px solid #F2F3F5; }
+        .status-tag { color: #00B42A; font-weight: bold; background: #E8FFEA; padding: 2px 6px; border-radius: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <div class="header">
+        <h2 style="margin:0; font-size:20px; color:var(--main);">REITAR 域塔金融 × KERRY LOGISTICS 全球監核看板</h2>
+    </div>
+
+    <div class="kpi-row">
+        <div class="card"><div class="val">46,127</div><div class="lab">上年度代理訂單數</div></div>
+        <div class="card"><div class="val">684.17億</div><div class="lab">上年度交易總額</div></div>
+        <div class="card"><div class="val">4,776</div><div class="lab">上月代理訂單數</div></div>
+        <div class="card"><div class="val">49.19億</div><div class="lab">上月交易總額</div></div>
+    </div>
+
+    <div class="panel">
+        <div class="p-title">經銷商畫像 (10,776 客戶 / 85% 重複下單)</div>
+        <div id="chart-cust" class="chart-box" style="height:120px;"></div>
+        <div class="p-title" style="margin-top:15px;">商品庫存監察 (單位: 噸)</div>
+        <div id="chart-stock" class="chart-box"></div>
+    </div>
+
+    <div class="panel" style="padding:0;">
+        <div id="map"></div>
+        <div style="position:absolute; top:10px; right:10px; z-index:1000; background:rgba(230,0,18,0.9); color:white; padding:4px 12px; border-radius:20px; font-size:10px; font-weight:bold;">KERRY 全球節點實時在線</div>
+    </div>
+
+    <div class="panel">
+        <div class="p-title">倉庫容量分佈 (精確 %)</div>
+        <div id="chart-cap" class="chart-box" style="height:180px;"></div>
+        <div class="p-title" style="margin-top:10px;">融資監管倉比例 (核心資產)</div>
+        <div id="chart-reg" class="chart-box" style="height:180px;"></div>
+    </div>
+
+    <div class="panel" style="grid-column: span 2;">
+        <div class="p-title">實時融資業務監控隊列</div>
+        <table class="table">
+            <thead>
+                <tr><th>融資單號</th><th>業務類別</th><th>質押產品</th><th>融資金額</th><th>狀態</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>RL20251216000340</td><td>表外金融倉</td><td>稅款融資</td><td>22.00萬</td><td><span class="status-tag">● 監核中</span></td></tr>
+                <tr><td>RL20251216000339</td><td>表外金融倉</td><td>尾款融資</td><td>16.00萬</td><td><span class="status-tag">● 監核中</span></td></tr>
+                <tr><td>RL20251216000316</td><td>表外非銀信貸</td><td>現貨融資</td><td>17.00萬</td><td><span class="status-tag">● 監核中</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="panel">
+        <div class="p-title">主要口岸清關統計 (年度)</div>
+        <div id="chart-port" class="chart-box"></div>
+    </div>
+</div>
+
+<script>
+    window.onload = function() {
+        // --- 1. 地圖初始化 ---
+        try {
+            var m = L.map('map', {zoomControl: false, attributionControl: false}).setView([20, 110], 4);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(m);
+            const kNodes = [[22.3,114.1,"香港 HUB"],[31.2,121.5,"上海 HUB"],[1.3,103.8,"新加坡"],[13.7,100.5,"曼谷"],[35.6,139.7,"東京"]];
+            kNodes.forEach(p => {
+                L.marker([p[0],p[1]], {
+                    icon: L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div style="background-color:var(--kerry); width:10px; height:10px; border-radius:50%; border:2px solid white; box-shadow:0 0 8px var(--kerry);"></div>`,
+                        iconSize: [10, 10]
+                    })
+                }).addTo(m).bindTooltip(p[2]);
+            });
+            setTimeout(() => m.invalidateSize(), 500);
+        } catch(e) { console.log("Map Error"); }
+
+        // --- 2. 圖表初始化函數 ---
+        const draw = (id, opt) => echarts.init(document.getElementById(id)).setOption(opt);
+
+        // 客戶比例 (11%, 30%, 59%)
+        draw('chart-cust', {
+            color:['#0052D9','#FF9F1C','#00DFE5'],
+            series:[{type:'pie', radius:['50%','75%'], label:{show:true, formatter:'{d}%', fontSize:10}, data:[{value:11, name:'一級'},{value:30, name:'二級'},{value:59, name:'下游'}]}]
+        });
+
+        // 庫存 (75k, 68k, 96k, 21k, 13k)
+        draw('chart-stock', {
+            grid:{top:10, bottom:25, left:35, right:10},
+            xAxis:{data:['水產','牛','豬','禽','羊'], axisLabel:{fontSize:10}},
+            yAxis:{splitLine:{lineStyle:{type:'dotted'}}},
+            series:[
+                {name:'採購', type:'bar', data:[75,68,96,21,13], itemStyle:{color:'#0052D9'}},
+                {name:'在庫', type:'bar', data:[52,58,70,18,11], itemStyle:{color:'#FF9F1C'}}
+            ]
+        });
+
+        // 倉庫容量 (48.26%, 20.4%, 15.42%, 15.92%)
+        draw('chart-cap', {
+            color:['#0052D9','#67C23A','#E6A23C','#F56C6C'],
+            series:[{type:'pie', radius:'60%', label:{show:true, formatter:'{b}\n{d}%', fontSize:10}, data:[
+                {value:48.26, name:'1-3萬'}, {value:20.4, name:'>5萬'},
+                {value:15.42, name:'<1萬'}, {value:15.92, name:'3-5萬'}
+            ]}]
+        });
+
+        // 監管比例 (精確 68.89%)
+        draw('chart-reg', {
+            color:['#0052D9','#E5E6EB'],
+            series:[{
+                type:'pie', radius:['55%','80%'], 
+                label:{show:true, position:'center', formatter:'68.89%\n監管', fontSize:14, fontWeight:'bold'},
+                data:[{value:68.89, name:'監管'}, {value:31.11, name:'非監管'}]
+            }]
+        });
+
+        // 口岸清關統計
+        draw('chart-port', {
+            grid:{top:15, bottom:30, left:40, right:15},
+            xAxis:{data:['上海','天津','鹽田','湛江','福州','南沙'], axisLabel:{fontSize:9, interval:0}},
+            yAxis:{},
+            series:[{type:'line', smooth:true, areaStyle:{opacity:0.3}, data:[1900, 750, 620, 320, 290, 310], itemStyle:{color:'#0052D9'}}]
+        });
+    };
+</script>
+</body>
+</html>
